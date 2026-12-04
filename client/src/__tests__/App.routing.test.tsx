@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { act, render, screen, fireEvent } from '@testing-library/react';
 import { AppRoutes } from '../App';
 
 const authState = vi.hoisted(() => ({
@@ -106,9 +106,12 @@ describe('App routing mit Layout-Route', () => {
     const fetchesBefore = getStatusBarStateMock.mock.calls.length;
     expect(fetchesBefore).toBeGreaterThan(0); // initial fetch on mount happened
 
-    // Desktop-Sidebar-Link "System" klicken (erster von zwei)
-    fireEvent.click(screen.getAllByText('navigation.system')[0]);
-    await screen.findByTestId('system-page');
+    // Settle the lazy page import explicitly instead of polling on a deadline.
+    await act(async () => {
+      fireEvent.click(screen.getAllByText('navigation.system')[0]);
+      await import('../pages/SystemMonitor');
+    });
+    expect(screen.getByTestId('system-page')).toBeInTheDocument();
 
     expect(mountCount.current).toBe(1); // KEIN Remount
     // Layout's getStatusBarState effect has `[]` deps (fetch once per mount, not
