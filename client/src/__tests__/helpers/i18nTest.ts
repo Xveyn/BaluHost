@@ -54,7 +54,7 @@ export function createTestI18n(language: 'de' | 'en' = 'de'): I18nInstance {
     // Tests assert on rendered output; suspending on a resource that is
     // already in memory would only add act() noise.
     react: { useSuspense: false },
-    initImmediate: false,
+    initAsync: false,
   });
   return instance;
 }
