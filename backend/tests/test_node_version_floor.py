@@ -34,6 +34,7 @@ CI_DEPLOY = REPO / "deploy" / "scripts" / "ci-deploy.sh"
 COMMON_SH = REPO / "deploy" / "install" / "lib" / "common.sh"
 MODULE_02 = REPO / "deploy" / "install" / "modules" / "02-system-packages.sh"
 MODULE_09 = REPO / "deploy" / "install" / "modules" / "09-frontend-build.sh"
+RUN_UPDATE = REPO / "deploy" / "update" / "run-update.sh"
 WORKFLOWS = REPO / ".github" / "workflows"
 BOOTSTRAP_RUNNER = REPO / "scripts" / "bootstrap-ci-runner.sh"
 
@@ -220,3 +221,13 @@ def test_modul_02_installiert_node_nicht_aus_debian():
 @pytest.mark.parametrize("modul", [MODULE_02, MODULE_09], ids=lambda p: p.name)
 def test_installer_module_pruefen_die_node_version(modul):
     assert "require_node_version" in modul.read_text(encoding="utf-8")
+
+
+def test_self_update_prueft_vor_dem_checkout():
+    """Das Self-Update ruft Modul 09 erst nach Modul 08 (Migration) auf, und
+    sein on_error rollt nur den Code zurueck (git checkout), nicht das Schema.
+    Der Check muss deshalb vor jeder Aenderung laufen."""
+    text = RUN_UPDATE.read_text(encoding="utf-8")
+    aufruf = text.index("require_node_version")
+    assert aufruf < text.index("git -C \"$INSTALL_DIR\" fetch")
+    assert aufruf < text.index('run_module "05"')
