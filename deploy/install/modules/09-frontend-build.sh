@@ -30,6 +30,10 @@ if ! command -v npm &>/dev/null; then
     exit 1
 fi
 
+# Also runs on self-updates (deploy/update/run-update.sh): an older box that
+# still has Debian's Node 20 stops here, before npm touches node_modules.
+require_node_version || exit 1
+
 NODE_VERSION=$(node --version 2>&1)
 NPM_VERSION=$(npm --version 2>&1)
 log_info "Node.js: $NODE_VERSION"

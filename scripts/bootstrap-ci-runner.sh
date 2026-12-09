@@ -8,7 +8,7 @@
 # - Configures subuid/subgid + systemd lingering for rootless containers.
 # - Installs and registers a GitHub Actions self-hosted runner instance as 'ci-runner'
 #   with labels: self-hosted,Linux,X64,ci-sandbox.
-# - Pre-pulls docker.io/library/python:3.11-slim and docker.io/library/node:20-slim
+# - Pre-pulls docker.io/library/python:3.11-slim and docker.io/library/node:22-slim
 #   into ci-runner's storage.
 # - Runs self-tests; aborts with a clear error if any isolation guarantee is violated.
 #
@@ -35,7 +35,7 @@ REPO_URL="https://github.com/Xveyn/BaluHost"
 RUNNER_LABELS="self-hosted,Linux,X64,ci-sandbox"
 RUNNER_NAME="${RUNNER_NAME:-BaluNode-ci-sandbox}"
 TEST_IMAGE="docker.io/library/python:3.11-slim"
-NODE_IMAGE="docker.io/library/node:20-slim"
+NODE_IMAGE="docker.io/library/node:22-slim"
 SUBUID_RANGE="100000-165535"
 SUBGID_RANGE="100000-165535"
 

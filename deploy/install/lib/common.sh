@@ -47,6 +47,38 @@ detect_debian_version() {
     log_info "Detected Debian $DEBIAN_VERSION ($DEBIAN_CODENAME)"
 }
 
+# ─── Node.js ─────────────────────────────────────────────────────────
+
+# Lowest Node.js major the frontend build accepts. Must equal "engines.node"
+# in client/package.json; backend/tests/test_node_version_floor.py checks this
+# together with ci-deploy.sh and the CI images. Debian 12/13 ship only Node
+# 18/20, so the installer no longer takes nodejs from Debian.
+BALUHOST_MIN_NODE_MAJOR=22
+
+# Returns 0 if `node` on PATH is at least BALUHOST_MIN_NODE_MAJOR. Otherwise
+# prints how to install it from NodeSource and returns 1, so callers write
+# `require_node_version || exit 1`.
+require_node_version() {
+    local version major
+    version=$(node --version 2>/dev/null) || version=""
+    major="${version#v}"
+    major="${major%%.*}"
+    if [[ "$major" =~ ^[0-9]+$ ]] && (( major >= BALUHOST_MIN_NODE_MAJOR )); then
+        log_info "Node.js $version (>= $BALUHOST_MIN_NODE_MAJOR required)"
+        return 0
+    fi
+    log_error "Node.js >= $BALUHOST_MIN_NODE_MAJOR required, found: ${version:-none}."
+    log_error "Debian ships an older Node.js. Install Node.js $BALUHOST_MIN_NODE_MAJOR from NodeSource as root, then re-run:"
+    {
+        echo "    install -d -m 0755 /etc/apt/keyrings"
+        echo "    curl -fsSL https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key -o /etc/apt/keyrings/nodesource.asc"
+        echo "    echo 'deb [signed-by=/etc/apt/keyrings/nodesource.asc] https://deb.nodesource.com/node_${BALUHOST_MIN_NODE_MAJOR}.x nodistro main' > /etc/apt/sources.list.d/nodesource.list"
+        echo "    apt-get update && apt-get install -y nodejs"
+    } >&2
+    log_error "Key fingerprint and details: docs/deployment/DEPLOYMENT.en.md, section \"Node.js $BALUHOST_MIN_NODE_MAJOR\"."
+    return 1
+}
+
 # ─── Secret Generation ───────────────────────────────────────────────
 
 generate_secret() {

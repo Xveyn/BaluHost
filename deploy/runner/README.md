@@ -140,7 +140,7 @@ sudo ./svc.sh start
 
 ## Prerequisites (NAS host)
 
-- Git, Node.js 20+, Python 3.11+, npm
+- Git, Node.js 22+ (NodeSource, see docs/deployment/DEPLOYMENT.en.md), Python 3.11+, npm
 - PostgreSQL running and accessible
 - Network access to GitHub
 - For `BaluNode`: scoped passwordless sudo for service restarts (installed by deploy module 10)

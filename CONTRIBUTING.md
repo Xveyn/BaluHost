@@ -22,7 +22,7 @@ We welcome contributions of all kinds:
 
 ### Prerequisites
 - **Python 3.11+** (Backend)
-- **Node.js 18+** (Frontend)
+- **Node.js 22+** (Frontend; `engines` in `client/package.json`)
 - **Git**
 
 ### Getting Started
