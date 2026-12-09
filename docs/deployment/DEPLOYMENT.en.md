@@ -16,7 +16,7 @@ Guide for installing BaluHost on a production server.
 
 ### Software
 - Python 3.11+
-- Node.js 18+ (for frontend build)
+- Node.js 22+ (for frontend build; not from Debian, see [Node.js 22](#nodejs-22))
 - PostgreSQL 17+
 - Nginx
 - WireGuard (optional, for VPN)
@@ -27,9 +27,34 @@ Guide for installing BaluHost on a production server.
 
 ```bash
 sudo apt update && sudo apt upgrade -y
-sudo apt install -y python3 python3-pip python3-venv nodejs npm \
-  postgresql nginx git
+sudo apt install -y python3 python3-pip python3-venv \
+  postgresql nginx git curl
 ```
+
+#### Node.js 22
+
+The frontend build needs Node.js 22 or newer (`engines` in `client/package.json`).
+Debian ships older versions (12: Node 18, 13: Node 20), so Node.js comes from
+NodeSource. Do **not** install Debian's `npm` package as well: NodeSource's
+`nodejs` brings its own npm and declares a conflict with it.
+
+```bash
+sudo install -d -m 0755 /etc/apt/keyrings
+sudo curl -fsSL https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key \
+  -o /etc/apt/keyrings/nodesource.asc
+# Check the key before trusting it (needs gnupg). Expected fingerprint:
+#   6F71 F525 2828 41EE DAF8  51B4 2F59 B5F9 9B1B E0B4  (NSolid <nsolid-gpg@nodesource.com>)
+gpg --show-keys /etc/apt/keyrings/nodesource.asc
+echo 'deb [signed-by=/etc/apt/keyrings/nodesource.asc] https://deb.nodesource.com/node_22.x nodistro main' \
+  | sudo tee /etc/apt/sources.list.d/nodesource.list
+sudo apt update && sudo apt install -y nodejs
+node --version   # v22.x
+```
+
+The installer (module 02), the frontend build (module 09, also run by self-updates)
+and `deploy/scripts/ci-deploy.sh` refuse to continue with an older Node.js and
+print these commands. On a box that already has Debian's Node 20, the same
+commands upgrade it; apt removes Debian's `npm` package because of the conflict.
 
 ### 2. Clone Repository
 

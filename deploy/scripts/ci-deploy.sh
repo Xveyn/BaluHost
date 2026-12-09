@@ -37,6 +37,12 @@ DB_NAME="baluhost"
 DB_USER="baluhost"
 BACKUP_RETENTION=10
 
+# Lowest Node.js major the frontend build accepts. Must equal "engines.node"
+# in client/package.json and the CI images (backend/tests/test_node_version_floor.py).
+# Like every change to this script it takes effect one deploy late: the deploy
+# runs the copy that was installed before its own git update.
+MIN_NODE_MAJOR=22
+
 # Re-apply OS-level permission grants (udev rules, polkit, sudoers) on every
 # deploy. Off by default so a normal deploy never touches /etc/udev or
 # /etc/polkit-1. Enable via:
@@ -181,6 +187,32 @@ health_check() {
         sleep "$HEALTH_DELAY"
     done
     log_error "Health check failed after $HEALTH_RETRIES attempts"
+    return 1
+}
+
+# ─── Node.js Version ──────────────────────────────────────────────────
+#
+# Called from the pre-deploy checks: a frontend build that fails on an old
+# Node would stop the deploy after the migration, and there is no rollback
+# for that step. Debian 13 ships only Node 20, so the message says where 22
+# comes from. The deploy user has no sudo for apt; an operator runs it once.
+
+check_node_version() {
+    local version major
+    version=$(node --version 2>/dev/null) || version=""
+    major="${version#v}"
+    major="${major%%.*}"
+    if [[ "$major" =~ ^[0-9]+$ ]] && (( major >= MIN_NODE_MAJOR )); then
+        log_info "Node.js $version (>= $MIN_NODE_MAJOR required)"
+        return 0
+    fi
+    log_error "Node.js >= $MIN_NODE_MAJOR required, found: ${version:-none}. Nothing has been changed."
+    log_error "Install Node.js $MIN_NODE_MAJOR from NodeSource once, as an operator:"
+    echo "    sudo install -d -m 0755 /etc/apt/keyrings"
+    echo "    sudo curl -fsSL https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key -o /etc/apt/keyrings/nodesource.asc"
+    echo "    echo 'deb [signed-by=/etc/apt/keyrings/nodesource.asc] https://deb.nodesource.com/node_${MIN_NODE_MAJOR}.x nodistro main' | sudo tee /etc/apt/sources.list.d/nodesource.list"
+    echo "    sudo apt-get update && sudo apt-get install -y nodejs"
+    log_error "Key fingerprint and details: docs/deployment/DEPLOYMENT.en.md, section \"Node.js $MIN_NODE_MAJOR\"."
     return 1
 }
 
@@ -437,6 +469,8 @@ if ! pg_isready -h localhost -p 5432 -q; then
     log_error "PostgreSQL is not ready (pg_isready failed)"
     exit 1
 fi
+
+check_node_version
 
 cd "$INSTALL_DIR"
 OLD_COMMIT=$(git rev-parse HEAD)

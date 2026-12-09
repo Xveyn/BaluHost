@@ -41,7 +41,7 @@ script's self-tests on every run:
   `.env.production`).
 - **Rootless Podman.** `pip install`, `npm ci`, and the rest of the PR's
   build/test commands run inside `podman run --rm` against a pinned image
-  (`python:3.11-slim` / `node:20-slim` / `mcr.microsoft.com/playwright`), with
+  (`python:3.11-slim` / `node:22-slim` / `mcr.microsoft.com/playwright`), with
   only the checked-out workspace bind-mounted in. No Docker daemon, no
   `docker.sock`, no host filesystem access beyond that mount.
 
@@ -113,7 +113,7 @@ than the other way around. Full detail: `.claude/rules/ci-cd-security.md`.
   is shared mutable state between PRs — one PR could poison a package that a
   later, unrelated run then trusts. `npm ci` and `pip install` run fresh,
   inside the container, on every job.
-- **No git in the CI node image.** `frontend-build` uses `node:20-slim`,
+- **No git in the CI node image.** `frontend-build` uses `node:22-slim`,
   which has no `git` binary. `client/vite.config.ts` shells out to `git` for
   the build's commit hash and branch name and falls back to `'unknown'` /
   release build type on failure — so the CI gate build silently gets
@@ -151,7 +151,7 @@ than the other way around. Full detail: `.claude/rules/ci-cd-security.md`.
 The three sandboxed jobs and the runner agent itself need outbound access to:
 `registry.npmjs.org` (`npm ci` in `frontend-build` and `mock-e2e`), `pypi.org`
 and `files.pythonhosted.org` (`pip install` in `backend-tests`),
-`registry.docker.io` (pulling the pinned `python:3.11-slim` / `node:20-slim`
+`registry.docker.io` (pulling the pinned `python:3.11-slim` / `node:22-slim`
 images), `mcr.microsoft.com` plus `*.data.mcr.microsoft.com` (pulling the
 pinned Playwright image and its blobs), and `api.github.com` plus
 `objects.githubusercontent.com` (job orchestration, checkout, log/artifact

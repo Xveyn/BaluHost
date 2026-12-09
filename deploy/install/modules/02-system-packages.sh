@@ -6,6 +6,10 @@ source "$SCRIPT_DIR/lib/common.sh"
 
 # ─── Package List ───────────────────────────────────────────────────
 
+# No nodejs/npm here: Debian 12/13 ship Node 18/20, the frontend needs
+# BALUHOST_MIN_NODE_MAJOR (lib/common.sh). Node.js comes from NodeSource, and
+# its nodejs package declares "Conflicts: npm" -- installing Debian's npm on a
+# re-run would let apt swap NodeSource's nodejs back for Debian's.
 PACKAGES=(
     postgresql
     postgresql-contrib
@@ -13,8 +17,6 @@ PACKAGES=(
     python3-venv
     python3-dev
     python3-pip
-    nodejs
-    npm
     git
     build-essential
     curl
@@ -35,6 +37,12 @@ apt-get update -qq
 log_info "Installing packages: ${PACKAGES[*]}"
 DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "${PACKAGES[@]}"
 log_info "Package installation complete."
+
+# --- Node.js (not from Debian, see PACKAGES) ---
+# Checked after the packages above so curl is available for the printed
+# NodeSource commands. Fails the installer until Node.js is new enough.
+log_step "Node.js"
+require_node_version || exit 1
 
 # --- Verify critical services ---
 log_step "Verifying Services"

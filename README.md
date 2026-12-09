@@ -6,7 +6,7 @@
 
 [![Version](https://img.shields.io/github/v/release/Xveyn/BaluHost?color=blue&label=version)](https://github.com/Xveyn/BaluHost/releases/latest)
 [![Python](https://img.shields.io/badge/python-3.11+-3776AB.svg)](https://www.python.org/downloads/)
-[![Node](https://img.shields.io/badge/node-18+-339933.svg)](https://nodejs.org/)
+[![Node](https://img.shields.io/badge/node-22+-339933.svg)](https://nodejs.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-009688.svg)](https://fastapi.tiangolo.com/)
 [![React](https://img.shields.io/badge/React-18+-61dafb.svg)](https://react.dev/)
 [![License](https://img.shields.io/badge/license-MIT-purple.svg)](LICENSE)

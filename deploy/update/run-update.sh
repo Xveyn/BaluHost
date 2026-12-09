@@ -162,6 +162,17 @@ log_info "From: $FROM_VERSION ($FROM_COMMIT)"
 log_info "To:   $TO_VERSION ($TO_COMMIT)"
 log_info "Install dir: $INSTALL_DIR"
 
+# Node.js before anything changes: module 09 (frontend build) would stop only
+# after module 08 has migrated the database, and on_error rolls back the code
+# (git checkout), not the schema. No quotes in the message: write_status
+# interpolates it into JSON unescaped.
+if ! require_node_version; then
+    write_status "failed" 0 "Node.js too old" \
+        "Node.js >= $BALUHOST_MIN_NODE_MAJOR required. Nothing was changed. See docs/deployment/DEPLOYMENT.en.md, section Node.js $BALUHOST_MIN_NODE_MAJOR" \
+        "" "$(date -Iseconds)"
+    exit 1
+fi
+
 write_status "downloading" 5 "Starting update..."
 
 # ─── Step 1: Git pull (Module 04) ───────────────────────────────────

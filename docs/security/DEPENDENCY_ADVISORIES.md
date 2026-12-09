@@ -46,7 +46,7 @@ review.
 | **Status** | `not applicable` |
 | **Decided** | 2026-07-29 |
 | **Package** | `react-router` (transitively via `react-router-dom`) |
-| **Affected** | `>= 7.12.0, < 8.3.0` — we run 7.18.2 |
+| **Affected** | `>= 7.12.0, < 8.3.0` — we run 7.18.7 |
 | **Alert** | Dependabot #76, dismissed as `not_used` |
 
 **Why we are not affected.** The advisory describes a CSRF bypass in React
@@ -104,32 +104,23 @@ real effort — not part of a dependency bundle.
 
 ---
 
-## quinn-proto / glib — Tauri companion (Cargo)
+## glib — Tauri companion (Cargo)
 
 | | |
 |---|---|
 | **Status** | `blocked` |
 | **Recorded** | 2026-07-29 |
-| **Package** | `quinn-proto` 0.11.14 → 0.11.15, `glib` 0.18.5 → 0.20.0 |
+| **Package** | `glib` 0.18.5 → 0.20.0 |
 | **Location** | `client/src-tauri/Cargo.lock` |
-| **Alerts** | Dependabot, open |
+| **Alert** | Dependabot #48 (GHSA-wrw7-89jp-8q8g), open |
 
-**Why still open.** Two unrelated reasons that happen to share a lockfile:
+**Why still open.** 0.18.5 → 0.20.0 is **two majors**, and the version is tied
+to Tauri's own GTK dependencies. Realistically that is not a lockfile bump but a
+Tauri upgrade. It affects only the companion app — not the web frontend and not
+the backend.
 
-- **`quinn-proto`** would be a plain patch (0.11.14 → 0.11.15) and is
-  uncontroversial. It fails only because the development machine has no Rust
-  toolchain installed — a `Cargo.lock` can be neither generated cleanly nor
-  verified without `cargo`.
-- **`glib`** is a different matter: 0.18.5 → 0.20.0 is **two majors**, and the
-  version is tied to Tauri's own GTK dependencies. Realistically that is not a
-  lockfile bump but a Tauri upgrade.
-
-Both affect only the companion app — not the web frontend and not the backend.
-
-> **Re-evaluation condition.** `quinn-proto` falls as soon as anyone with a Rust
-> toolchain (or a CI job based on `tauri-build.yml`) can run the bump. `glib`
-> falls together with the next Tauri upgrade — do not touch it separately before
-> then.
+> **Re-evaluation condition.** `glib` falls together with the next Tauri
+> upgrade — do not touch it separately before then.
 
 ---
 

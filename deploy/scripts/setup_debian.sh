@@ -17,7 +17,7 @@ fi
 # Check Node.js/npm
 if ! command -v npm &> /dev/null; then
     echo "[error] npm is not installed. Install with:"
-    echo "  sudo apt update && sudo apt install nodejs npm"
+    echo "  Node.js 22+ from NodeSource, see docs/deployment/DEPLOYMENT.en.md (section \"Node.js 22\")"
     exit 1
 fi
 
