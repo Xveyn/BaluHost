@@ -2,7 +2,7 @@
 # BaluHost Modular Installer
 # Usage: install.sh [--module <name>] [--config <path>] [--non-interactive]
 #
-# Orchestrates the full installation of BaluHost on Debian 12/13.
+# Orchestrates the full installation of BaluHost on Debian 13.
 # Modules can be run individually with --module, or all in sequence.
 
 set -euo pipefail

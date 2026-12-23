@@ -41,8 +41,8 @@ detect_debian_version() {
     fi
     DEBIAN_VERSION="${VERSION_ID:-}"
     DEBIAN_CODENAME="${VERSION_CODENAME:-}"
-    if [[ "$DEBIAN_VERSION" != "12" && "$DEBIAN_VERSION" != "13" ]]; then
-        log_warn "Untested Debian version: $DEBIAN_VERSION ($DEBIAN_CODENAME). Tested on 12 (bookworm) and 13 (trixie)."
+    if [[ "$DEBIAN_VERSION" != "13" ]]; then
+        log_warn "Untested Debian version: $DEBIAN_VERSION ($DEBIAN_CODENAME). Tested on 13 (trixie)."
     fi
     log_info "Detected Debian $DEBIAN_VERSION ($DEBIAN_CODENAME)"
 }
@@ -51,8 +51,8 @@ detect_debian_version() {
 
 # Lowest Node.js major the frontend build accepts. Must equal "engines.node"
 # in client/package.json; backend/tests/test_node_version_floor.py checks this
-# together with ci-deploy.sh and the CI images. Debian 12/13 ship only Node
-# 18/20, so the installer no longer takes nodejs from Debian.
+# together with ci-deploy.sh and the CI images. Debian 13 ships only Node
+# 20, so the installer no longer takes nodejs from Debian.
 BALUHOST_MIN_NODE_MAJOR=22
 
 # Returns 0 if `node` on PATH is at least BALUHOST_MIN_NODE_MAJOR. Otherwise

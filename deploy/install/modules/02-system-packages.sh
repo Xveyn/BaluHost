@@ -6,7 +6,7 @@ source "$SCRIPT_DIR/lib/common.sh"
 
 # ─── Package List ───────────────────────────────────────────────────
 
-# No nodejs/npm here: Debian 12/13 ship Node 18/20, the frontend needs
+# No nodejs/npm here: Debian 13 ships Node 20, the frontend needs
 # BALUHOST_MIN_NODE_MAJOR (lib/common.sh). Node.js comes from NodeSource, and
 # its nodejs package declares "Conflicts: npm" -- installing Debian's npm on a
 # re-run would let apt swap NodeSource's nodejs back for Debian's.

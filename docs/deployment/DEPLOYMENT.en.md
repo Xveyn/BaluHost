@@ -2,7 +2,7 @@
 
 Guide for installing BaluHost on a production server.
 
-> **Supported OS:** Debian 12 (bookworm) / 13 (trixie) only.
+> **Supported OS:** Debian 13 (trixie) only.
 > See [Feature Dependencies](./FEATURE_DEPENDENCIES.en.md) for the per-feature
 > package matrix and activation (interactive prompt or `ENABLE_*` config flags).
 
@@ -12,7 +12,7 @@ Guide for installing BaluHost on a production server.
 - **CPU:** 2+ cores (4+ recommended)
 - **RAM:** 4 GB minimum (8 GB+ recommended)
 - **Storage:** 100 GB+ (depends on data volume)
-- **OS:** Debian 12 (bookworm) or 13 (trixie) only (the installer's preflight rejects other distributions)
+- **OS:** Debian 13 (trixie) only (the installer's preflight rejects other distributions)
 
 ### Software
 - Python 3.11+
