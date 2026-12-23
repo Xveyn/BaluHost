@@ -33,7 +33,7 @@ Target SSL grade: **A or A+** on [SSL Labs](https://www.ssllabs.com/ssltest/)
 
 ### System Requirements
 
-- **OS**: Ubuntu 20.04+, Debian 11+, RHEL 8+, or compatible
+- **OS**: Debian 13, or any distribution with nginx ≥ 1.25.1
 - **RAM**: 512MB minimum (1GB recommended)
 - **Disk**: 2GB free space
 - **Access**: Root or sudo privileges

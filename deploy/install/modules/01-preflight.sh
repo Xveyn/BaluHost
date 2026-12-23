@@ -13,8 +13,8 @@ require_root
 
 # --- Debian version ---
 detect_debian_version
-if [[ "$DEBIAN_VERSION" != "12" && "$DEBIAN_VERSION" != "13" ]]; then
-    log_error "Debian $DEBIAN_VERSION is not supported. Only Debian 12 (bookworm) and 13 (trixie) are supported."
+if [[ "$DEBIAN_VERSION" != "13" ]]; then
+    log_error "Debian $DEBIAN_VERSION is not supported. Only Debian 13 (trixie) is supported (nginx >= 1.25.1 is required)."
     exit 1
 fi
 log_info "Debian version check passed: $DEBIAN_VERSION ($DEBIAN_CODENAME)"

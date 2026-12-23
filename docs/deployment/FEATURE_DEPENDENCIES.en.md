@@ -5,7 +5,7 @@ how to enable it, and which setup script configures it.
 
 ## Supported OS
 
-BaluHost's production installer supports **Debian 12 (bookworm) and Debian 13
+BaluHost's production installer supports **Debian 13
 (trixie) only**. The preflight check (`deploy/install/modules/01-preflight.sh`)
 aborts on any other OS. This is deliberate: package names, systemd unit
 assumptions, and the deploy scripts are tested only on Debian. Ubuntu, Fedora,

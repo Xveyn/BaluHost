@@ -146,7 +146,7 @@ npm run dev
 
 ### Production Deployment
 
-> **Supported OS:** The production installer targets **Debian 12/13 only**.
+> **Supported OS:** The production installer targets **Debian 13 only**.
 > Optional features (RAID, SMART, VPN, Samba, NFS, Cloud, mDNS) are off by
 > default — see [Feature Dependencies](docs/deployment/FEATURE_DEPENDENCIES.en.md)
 > for the package matrix and how to enable them.

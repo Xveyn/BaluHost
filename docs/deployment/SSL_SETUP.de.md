@@ -33,7 +33,7 @@ Angestrebte SSL-Bewertung: **A oder A+** auf [SSL Labs](https://www.ssllabs.com/
 
 ### Systemanforderungen
 
-- **Betriebssystem**: Ubuntu 20.04+, Debian 11+, RHEL 8+ oder kompatibel
+- **Betriebssystem**: Debian 13 oder kompatibel (nginx ≥ 1.25.1)
 - **RAM**: Mindestens 512 MB (1 GB empfohlen)
 - **Festplatte**: 2 GB freier Speicherplatz
 - **Zugriff**: Root- oder Sudo-Berechtigungen

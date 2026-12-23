@@ -5,8 +5,7 @@ wie es aktiviert wird und welches Setup-Skript es konfiguriert.
 
 ## Unterstütztes OS
 
-Der Produktions-Installer von BaluHost unterstützt ausschließlich **Debian 12 (bookworm)
-und Debian 13 (trixie)**. Der Preflight-Check (`deploy/install/modules/01-preflight.sh`)
+Der Produktions-Installer von BaluHost unterstützt ausschließlich **Debian 13 (trixie)**. Der Preflight-Check (`deploy/install/modules/01-preflight.sh`)
 bricht bei jedem anderen Betriebssystem ab. Dies ist bewusst so: Paketnamen, systemd-Unit-
 Annahmen und die Deploy-Skripte sind nur auf Debian getestet. Ubuntu, Fedora, Arch und
 RHEL werden nicht unterstützt. (Das mDNS-Skript `install-avahi.sh` behandelt zufällig
