@@ -9,6 +9,7 @@ import importlib.util
 import os
 import pathlib
 import sys
+from unittest import mock
 
 import pytest
 
@@ -104,20 +105,11 @@ class _FakeUdpSocket:
 def test_main_wires_hosts_into_backend_and_env(
     monkeypatch: pytest.MonkeyPatch, argv: list, backend_host: str, vite_host: str
 ) -> None:
-    # main() writes these into os.environ; delenv makes monkeypatch restore them.
-    for key in (
-        "NAS_MODE", "NAS_QUOTA_BYTES", "SKIP_SETUP", "BALUHOST_LOCAL_LOOPBACK_FALLBACK",
-        "VITE_DEV_HOST", "WEBDAV_HOST", "DEV_USE_HTTPS", "DEV_FAST",
-    ):
-        monkeypatch.delenv(key, raising=False)
-    # A stale export must not survive the launcher.
-    monkeypatch.setenv("VITE_DEV_HOST", "0.0.0.0")
-    monkeypatch.setattr(sys, "argv", argv)
-
     started: dict = {}
 
     def fake_start_process(name, cmd, cwd):
-        started[name] = cmd
+        # What the child inherits is the environment at start time.
+        started[name] = (cmd, dict(os.environ))
         return _FinishedProcess()
 
     monkeypatch.setattr(sd, "start_process", fake_start_process)
@@ -128,10 +120,24 @@ def test_main_wires_hosts_into_backend_and_env(
     monkeypatch.setattr(sd, "_print_dev_banner", lambda: None)
     monkeypatch.setattr(sd.time, "sleep", lambda seconds: None)
     monkeypatch.setattr("socket.socket", _FakeUdpSocket)
+    monkeypatch.setattr(sys, "argv", argv)
 
-    assert sd.main() == 0
+    environ_before = dict(os.environ)
+    # main() writes NAS_MODE, SKIP_SETUP, BALUHOST_LOCAL_LOOPBACK_FALLBACK, ...
+    # into os.environ; patch.dict puts the whole environment back afterwards.
+    # (monkeypatch.delenv would not: it records nothing for an absent key.)
+    with mock.patch.dict(os.environ):
+        for key in ("DEV_USE_HTTPS", "DEV_FAST"):
+            os.environ.pop(key, None)
+        # Stale exports must not survive the launcher.
+        os.environ["VITE_DEV_HOST"] = "0.0.0.0"
+        os.environ["WEBDAV_HOST"] = "0.0.0.0"
+        assert sd.main() == 0
+    assert dict(os.environ) == environ_before
 
-    backend_cmd = started["backend"]
+    backend_cmd, _ = started["backend"]
     assert backend_cmd[backend_cmd.index("--host") + 1] == backend_host
-    assert os.environ["VITE_DEV_HOST"] == vite_host
-    assert os.environ["WEBDAV_HOST"] == backend_host
+    for child in ("backend", "frontend", "webdav"):
+        _, child_env = started[child]
+        assert child_env["VITE_DEV_HOST"] == vite_host, child
+        assert child_env["WEBDAV_HOST"] == backend_host, child
