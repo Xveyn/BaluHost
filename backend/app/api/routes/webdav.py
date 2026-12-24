@@ -15,6 +15,7 @@ from app.schemas.webdav import (
 from app.core.config import settings
 from app.core.database import SessionLocal
 from app.models.webdav_state import WebdavState
+from app.services.webdav_service import webdav_display_host
 
 logger = logging.getLogger(__name__)
 
@@ -57,9 +58,9 @@ async def get_webdav_status(
             error_message=state.error_message if state else None,
         )
 
-    local_ip = _get_local_ip()
+    host = webdav_display_host(settings.webdav_host, _get_local_ip())
     scheme = "https" if state.ssl_enabled else "http"
-    connection_url = f"{scheme}://{local_ip}:{state.port}/"
+    connection_url = f"{scheme}://{host}:{state.port}/"
 
     return WebdavStatusResponse(
         is_running=True,
@@ -85,9 +86,9 @@ async def get_webdav_connection_info(
     port = state.port if state else settings.webdav_port
     ssl_enabled = state.ssl_enabled if state else settings.webdav_ssl_enabled
 
-    local_ip = _get_local_ip()
+    host = webdav_display_host(settings.webdav_host, _get_local_ip())
     scheme = "https" if ssl_enabled else "http"
-    connection_url = f"{scheme}://{local_ip}:{port}/"
+    connection_url = f"{scheme}://{host}:{port}/"
 
     win_notes = (
         "Or use File Explorer → Map Network Drive → "

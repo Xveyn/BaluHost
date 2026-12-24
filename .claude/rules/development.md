@@ -64,6 +64,7 @@ alembic downgrade -1
 
 ### Dev Mode (`NAS_MODE=dev`)
 - Enabled by default in `start_dev.py`
+- Listens on loopback only (#908): backend `127.0.0.1:8000`, Vite `localhost:5173`, WebDAV `127.0.0.1:8080`. `python start_dev.py --lan` opens all three to the network (phone/BaluApp, another device) and prints the network URLs plus a warning; a bare `npm run dev` is opened with `VITE_DEV_HOST=0.0.0.0` (a real environment variable, not a `client/.env` line). The launcher always overwrites `VITE_DEV_HOST` and `WEBDAV_HOST` for its children, so a stale export cannot expose anything without `--lan`. A hand-started `scripts/webdav_worker.py` still binds `0.0.0.0` unless `WEBDAV_HOST` is set. With `--lan`, requests through the Vite proxy reach the backend from `127.0.0.1` and count as the local channel (`BALUHOST_LOCAL_LOOPBACK_FALLBACK`, #913)
 - Creates sandbox storage in `backend/dev-storage/` (2x5GB RAID1 simulated)
 - Mock SMART data, RAID arrays, and system metrics
 - Own SHM directory `/dev/shm/baluhost-dev/` instead of production's `/dev/shm/baluhost/` (#779) — decided by the mode in `services/monitoring/shm.py`, so a hand-started `uvicorn` or worker is separated too. `BALUHOST_SHM_DIR` overrides it (a real environment variable, not a `backend/.env` line; must be a `baluhost*` directory directly in `/dev/shm` or the temp dir, because the monitoring worker empties it); two dev checkouts running at once need it, they would otherwise share the dev directory. The test suite ignores the variable and always uses a temp directory of its own
@@ -92,6 +93,7 @@ alembic downgrade -1
 
 **Backend won't start**: Check if port 8000 is already in use
 **Frontend can't reach API**: Verify proxy config in `client/vite.config.ts`
+**Phone or another device can't reach the dev server**: start with `python start_dev.py --lan` — without it everything listens on loopback only (#908)
 **Permission denied on file operation**: Check file ownership in `.metadata.json`
 **RAID commands fail**: Ensure dev mode is active or run on Linux with mdadm
 **Tests fail**: Run `python -m pytest -v` to see detailed error messages

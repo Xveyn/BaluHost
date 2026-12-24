@@ -19,12 +19,12 @@ if ($serverProcess) {
             Write-Host "  Bind: 0.0.0.0:8000 (alle Interfaces) - OK" -ForegroundColor Green
         } elseif ($_ -match "127\.0\.0\.1:8000") {
             Write-Host "  Bind: 127.0.0.1:8000 (nur localhost) - PROBLEM!" -ForegroundColor Red
-            Write-Host "  Loesung: Server muss auf 0.0.0.0 binden" -ForegroundColor Yellow
+            Write-Host "  Loesung: fuer Heimnetz-Zugriff mit python start_dev.py --lan starten" -ForegroundColor Yellow
         }
     }
 } else {
     Write-Host "  Status: LAEUFT NICHT" -ForegroundColor Red
-    Write-Host "  Loesung: python start_dev.py ausfuehren" -ForegroundColor Yellow
+    Write-Host "  Loesung: python start_dev.py --lan ausfuehren" -ForegroundColor Yellow
 }
 
 Write-Host ""
@@ -173,7 +173,7 @@ if ($validIP -and $serverProcess) {
     
     if (-not $serverProcess) {
         Write-Host "FEHLT: Server laeuft nicht" -ForegroundColor Yellow
-        Write-Host "  -> python start_dev.py" -ForegroundColor White
+        Write-Host "  -> python start_dev.py --lan" -ForegroundColor White
     }
     
     if (-not $validIP) {
