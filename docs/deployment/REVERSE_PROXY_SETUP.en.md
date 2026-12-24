@@ -168,7 +168,8 @@ server {
 
 # HTTPS Server (Port 443)
 server {
-    listen 443 ssl http2;
+    listen 443 ssl;
+    http2 on;
 
     # SSL configuration
     ssl_certificate /etc/letsencrypt/live/domain/fullchain.pem;

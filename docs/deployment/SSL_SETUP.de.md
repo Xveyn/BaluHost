@@ -477,7 +477,9 @@ location /api/ {
 **HTTP/2 aktivieren**:
 Bereits in `baluhost.conf` aktiviert:
 ```nginx
-listen 443 ssl http2;
+listen 443 ssl;
+listen [::]:443 ssl;
+http2 on;
 ```
 
 ---
