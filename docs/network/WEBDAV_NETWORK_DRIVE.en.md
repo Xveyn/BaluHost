@@ -30,6 +30,7 @@ Environment variables (or `Settings` in `backend/app/core/config.py`):
 | Variable | Default | Description |
 |---|---|---|
 | `WEBDAV_ENABLED` | `true` | Enable/disable the WebDAV server |
+| `WEBDAV_HOST` | `0.0.0.0` | Bind address; `start_dev.py` sets `127.0.0.1` unless started with `--lan` |
 | `WEBDAV_PORT` | `8080` | Listening port |
 | `WEBDAV_SSL_ENABLED` | `true` | HTTPS with self-signed certificate |
 | `WEBDAV_VERBOSE_LOGGING` | `false` | Log every request (method, path, auth) |
