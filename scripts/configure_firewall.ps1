@@ -131,4 +131,4 @@ if ($currentProfile -and $currentProfile.NetworkCategory -eq "Public") {
 
 Write-Host ""
 Write-Host "Ready to start BaluHost!" -ForegroundColor Green
-Write-Host "Run: python start_dev.py" -ForegroundColor Cyan
+Write-Host "Run: python start_dev.py --lan" -ForegroundColor Cyan

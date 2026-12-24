@@ -75,7 +75,7 @@ if ($existingService) {
 
 # Install service
 Write-Host "Installing service..." -ForegroundColor Yellow
-& $nssmPath install $serviceName $pythonExe $startScript
+& $nssmPath install $serviceName $pythonExe $startScript --lan
 
 # Configure service
 & $nssmPath set $serviceName AppDirectory $InstallPath
