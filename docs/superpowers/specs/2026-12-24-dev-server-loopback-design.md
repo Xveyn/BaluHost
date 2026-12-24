@@ -127,4 +127,4 @@ Mit `--lan` erreichen Geräte im LAN das Backend über den Vite-Proxy als
 `127.0.0.1`. `middleware/channel_marker.py:46-54` stuft sie dann als Kanal
 „local“ ein, weil `start_dev.py` `BALUHOST_LOCAL_LOOPBACK_FALLBACK` setzt. Das
 gilt heute für jeden Dev-Start; nach dieser Arbeit nur noch mit `--lan`. Die
-`--lan`-Warnung nennt es.
+`--lan`-Warnung nennt es; der eigentliche Fix (`xfwd` im Vite-Proxy) ist #913.
