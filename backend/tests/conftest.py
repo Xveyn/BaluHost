@@ -11,6 +11,7 @@ import shlex
 import subprocess
 from typing import Callable, Generator, AsyncGenerator, cast
 
+import fastapi.dependencies.models as _fastapi_dependency_models
 import pytest
 import pytest_asyncio
 from fastapi.testclient import TestClient
@@ -283,6 +284,36 @@ def isolate_foreign_inhibitors() -> Generator[None, None, None]:
     _foreign_inhibitors.reset_cache()
 
 
+# FastAPI memoizes, per dependency callable, whether it is a generator or a
+# coroutine, in module-level `lru_cache`s of 4096 entries each -- and the
+# cache holds the callable. Production only ever has fixed functions there.
+# This suite installs fresh override closures in nearly every test
+# (`override_get_db` below, `lambda: mock_service`, ...), each capturing its
+# test's Session, Engine and in-memory SQLite database. The caches kept up to
+# 4096 of them alive per worker: past 1 GB each, and the 3 GB CI container
+# into the OOM killer (#911). Collected by attribute rather than by name, so
+# a renamed cache is still cleared; if FastAPI moves them to another module,
+# tests/test_fastapi_callable_cache_release.py fails.
+_FASTAPI_CALLABLE_CACHES = tuple(
+    obj
+    for obj in vars(_fastapi_dependency_models).values()
+    if callable(getattr(obj, "cache_clear", None))
+)
+
+
+def release_fastapi_callable_caches() -> None:
+    """Forget every callable FastAPI has classified, so overrides can be freed."""
+    for cache in _FASTAPI_CALLABLE_CACHES:
+        cache.cache_clear()
+
+
+@pytest.fixture(autouse=True)
+def _release_fastapi_callable_caches() -> Generator[None, None, None]:
+    """Let each test's dependency overrides die with the test (#911)."""
+    yield
+    release_fastapi_callable_caches()
+
+
 @pytest.fixture(autouse=True)
 def _forget_reported_uploads() -> Generator[None, None, None]:
     """Drop this process's upload reports after each test (#834).
@@ -363,6 +394,7 @@ def db_session() -> Generator[Session, None, None]:
         
         # Drop all tables
         Base.metadata.drop_all(bind=engine)
+        engine.dispose()
 
 
 @pytest.fixture(scope="function")
