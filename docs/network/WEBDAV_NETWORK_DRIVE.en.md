@@ -44,7 +44,7 @@ python start_dev.py
 # Starts backend, scheduler, webdav worker, and frontend
 ```
 
-The WebDAV worker is launched automatically as a subprocess.
+The WebDAV worker is launched automatically as a subprocess. It listens on `127.0.0.1` only; to mount the dev drive from another device, start with `python start_dev.py --lan` (#908).
 
 ### Production
 

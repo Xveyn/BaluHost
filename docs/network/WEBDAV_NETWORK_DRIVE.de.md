@@ -44,7 +44,7 @@ python start_dev.py
 # Startet Backend, Scheduler, WebDAV-Worker und Frontend
 ```
 
-Der WebDAV-Worker wird automatisch als Unterprozess gestartet.
+Der WebDAV-Worker wird automatisch als Unterprozess gestartet. Er lauscht nur auf `127.0.0.1`; um das Dev-Laufwerk von einem anderen Gerät einzubinden, mit `python start_dev.py --lan` starten (#908).
 
 ### Produktion
 
