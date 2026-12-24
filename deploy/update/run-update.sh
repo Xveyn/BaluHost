@@ -66,22 +66,36 @@ write_status() {
     local completed="${6:-}"
 
     local tmp="$STATUS_FILE.tmp"
-    cat > "$tmp" <<STATUSEOF
-{
-  "update_id": $UPDATE_ID,
-  "status": "$status",
-  "progress_percent": $progress,
-  "current_step": "$step",
-  "from_version": "$FROM_VERSION",
-  "to_version": "$TO_VERSION",
-  "from_commit": "$FROM_COMMIT",
-  "to_commit": "$TO_COMMIT",
-  "started_at": "$STARTED_AT",
-  "completed_at": ${completed:+\"$completed\"}${completed:-null},
-  "error_message": ${error:+\"$error\"}${error:-null},
-  "rollback_commit": ${rollback:+\"$rollback\"}${rollback:-null}
-}
-STATUSEOF
+    # Values are passed to python3 as arguments and never interpolated into
+    # the JSON text: a quote, backslash or newline in any of them used to
+    # make the status file unreadable (#900). Empty optional values become null.
+    python3 - "$UPDATE_ID" "$status" "$progress" "$step" \
+        "$FROM_VERSION" "$TO_VERSION" "$FROM_COMMIT" "$TO_COMMIT" \
+        "$STARTED_AT" "$completed" "$error" "$rollback" > "$tmp" <<'PYEOF'
+import json
+import sys
+
+a = sys.argv[1:]
+json.dump(
+    {
+        "update_id": int(a[0]),
+        "status": a[1],
+        "progress_percent": int(a[2]),
+        "current_step": a[3],
+        "from_version": a[4],
+        "to_version": a[5],
+        "from_commit": a[6],
+        "to_commit": a[7],
+        "started_at": a[8],
+        "completed_at": a[9] or None,
+        "error_message": a[10] or None,
+        "rollback_commit": a[11] or None,
+    },
+    sys.stdout,
+    indent=2,
+)
+sys.stdout.write("\n")
+PYEOF
     mv "$tmp" "$STATUS_FILE"
     chmod 644 "$STATUS_FILE"
 }
