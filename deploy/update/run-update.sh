@@ -69,9 +69,9 @@ write_status() {
     # Values are passed to python3 as arguments and never interpolated into
     # the JSON text: a quote, backslash or newline in any of them used to
     # make the status file unreadable (#900). Empty optional values become null.
-    python3 - "$UPDATE_ID" "$status" "$progress" "$step" \
+    python3 -I - "$UPDATE_ID" "$status" "$progress" "$step" \
         "$FROM_VERSION" "$TO_VERSION" "$FROM_COMMIT" "$TO_COMMIT" \
-        "$STARTED_AT" "$completed" "$error" "$rollback" > "$tmp" <<'PYEOF'
+        "$STARTED_AT" "$completed" "$error" "$rollback" > "$tmp" <<'PYEOF' || return 1
 import json
 import sys
 
@@ -109,7 +109,7 @@ on_error() {
     log_error "$error_msg"
 
     write_status "failed" "$CURRENT_PROGRESS" "$error_msg" \
-        "$error_msg" "" "$(date -Iseconds)"
+        "$error_msg" "" "$(date -Iseconds)" || true
 
     # Attempt rollback to original commit
     if [[ -n "$FROM_COMMIT" ]]; then
@@ -117,7 +117,7 @@ on_error() {
         if sudo -u "$BALUHOST_USER" git -C "$INSTALL_DIR" checkout "$FROM_COMMIT" 2>/dev/null; then
             chown -R "$BALUHOST_USER":"$BALUHOST_GROUP" "$INSTALL_DIR"
             write_status "failed" "$CURRENT_PROGRESS" "$error_msg" \
-                "$error_msg" "$FROM_COMMIT" "$(date -Iseconds)"
+                "$error_msg" "$FROM_COMMIT" "$(date -Iseconds)"|| true
             log_info "Rolled back to $FROM_COMMIT"
 
             # Restart services after rollback
@@ -178,8 +178,7 @@ log_info "Install dir: $INSTALL_DIR"
 
 # Node.js before anything changes: module 09 (frontend build) would stop only
 # after module 08 has migrated the database, and on_error rolls back the code
-# (git checkout), not the schema. No quotes in the message: write_status
-# interpolates it into JSON unescaped.
+# (git checkout), not the schema.
 if ! require_node_version; then
     write_status "failed" 0 "Node.js too old" \
         "Node.js >= $BALUHOST_MIN_NODE_MAJOR required. Nothing was changed. See docs/deployment/DEPLOYMENT.en.md, section Node.js $BALUHOST_MIN_NODE_MAJOR" \
