@@ -301,7 +301,71 @@ class TestPowerManagerServiceDemands:
         highest = service._get_highest_demand_profile()
         assert highest == PowerProfile.IDLE
 
+    @pytest.mark.asyncio
+    async def test_boost_cap_reset_on_unregister(self, service):
+        """The per-rule SURGE cap must not outlive the demand that set it (#879)."""
+        service._primary = True
+        await service.register_demand(
+            source="boost", level=PowerProfile.SURGE, max_freq_override=2400
+        )
+        assert service._boost_max_override == 2400
 
+        await service.unregister_demand("boost")
+        assert service._boost_max_override is None
+
+        # A later SURGE demand without a cap gets full boost.
+        await service.register_demand(source="backup", level=PowerProfile.SURGE)
+        config = await service._desired_config_for(PowerProfile.SURGE)
+        assert config is not None
+        assert config.max_freq_mhz is None
+
+    @pytest.mark.asyncio
+    async def test_boost_cap_reset_on_expiry(self, service):
+        """An expired boost demand must also drop its cap (#879)."""
+        import asyncio
+
+        service._primary = True
+        await service.register_demand(
+            source="boost",
+            level=PowerProfile.SURGE,
+            max_freq_override=2400,
+            timeout_seconds=1,
+        )
+        assert service._boost_max_override == 2400
+
+        await asyncio.sleep(1.2)
+        await service._check_expired_demands()
+
+        assert service._boost_max_override is None
+
+    @pytest.mark.asyncio
+    async def test_boost_cap_kept_when_other_demand_removed(self, service):
+        """Removing an unrelated demand must not clear the cap."""
+        service._primary = True
+        await service.register_demand(
+            source="boost", level=PowerProfile.SURGE, max_freq_override=2400
+        )
+        await service.register_demand(source="other", level=PowerProfile.LOW)
+
+        await service.unregister_demand("other")
+
+        assert service._boost_max_override == 2400
+
+    @pytest.mark.asyncio
+    async def test_boost_cap_reset_when_demand_vanishes_from_db(self, service):
+        """A demand deleted elsewhere (e.g. by a follower) must drop its cap."""
+        from app.services.power.config_store import delete_demand
+
+        service._primary = True
+        await service.register_demand(
+            source="boost", level=PowerProfile.SURGE, max_freq_override=2400
+        )
+        delete_demand("boost")
+
+        service._refresh_demand_cache()
+
+        assert service._boost_max_override is None
+        
 class TestPowerManagerServiceProfiles:
     """Tests for profile application."""
 
