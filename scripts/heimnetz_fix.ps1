@@ -135,10 +135,10 @@ if ($frontend -and $backend) {
     Write-Host "  OK: Server laeuft (Frontend Port 5173, Backend Port 8000)" -ForegroundColor Green
 } elseif ($backend) {
     Write-Host "  WARNUNG: Nur Backend laeuft (Port 8000)" -ForegroundColor Yellow
-    Write-Host "  Frontend (Port 5173) fehlt - starte: python start_dev.py" -ForegroundColor Yellow
+    Write-Host "  Frontend (Port 5173) fehlt - starte: python start_dev.py --lan" -ForegroundColor Yellow
 } else {
     Write-Host "  WARNUNG: Server laeuft NICHT!" -ForegroundColor Red
-    Write-Host "  Starte den Server mit: python start_dev.py" -ForegroundColor Yellow
+    Write-Host "  Starte den Server mit: python start_dev.py --lan" -ForegroundColor Yellow
 }
 
 Write-Host ""

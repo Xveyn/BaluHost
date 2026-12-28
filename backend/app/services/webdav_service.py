@@ -40,6 +40,15 @@ def get_local_ip() -> str:
         return "127.0.0.1"
 
 
+def webdav_display_host(bind_host: str, local_ip: str) -> str:
+    """Host to show users for connecting: the LAN IP only when bound everywhere.
+
+    A worker bound to loopback (the dev default, #908) must not be advertised
+    under a LAN address nobody listens on.
+    """
+    return local_ip if bind_host in ("0.0.0.0", "::") else bind_host
+
+
 def _ensure_ssl_cert(local_ip: str) -> tuple[Path, Path]:
     """Generate a self-signed certificate if it doesn't exist yet.
 
@@ -135,7 +144,7 @@ class WebdavWorker:
 
         # Create cheroot server
         self._server = wsgi.Server(
-            bind_addr=("0.0.0.0", port),
+            bind_addr=(settings.webdav_host, port),
             wsgi_app=app,
         )
 
@@ -161,7 +170,8 @@ class WebdavWorker:
         scheme = "https" if ssl_enabled else "http"
         logger.info(
             "WebDAV server started: %s://%s:%d/  (storage: %s)",
-            scheme, local_ip, port, settings.nas_storage_path,
+            scheme, webdav_display_host(settings.webdav_host, local_ip), port,
+            settings.nas_storage_path,
         )
 
     def _run_server(self) -> None:

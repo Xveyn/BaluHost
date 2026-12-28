@@ -119,11 +119,11 @@ if ($start -eq 'y' -or $start -eq 'Y') {
     
     # Change to root directory and start
     Set-Location $rootDir
-    python start_dev.py
+    python start_dev.py --lan
 } else {
     Write-Host ""
     Write-Host "To start manually, run:" -ForegroundColor Cyan
     Write-Host "  cd '$rootDir'" -ForegroundColor White
-    Write-Host "  python start_dev.py" -ForegroundColor White
+    Write-Host "  python start_dev.py --lan" -ForegroundColor White
     Write-Host ""
 }

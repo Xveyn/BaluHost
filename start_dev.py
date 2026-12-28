@@ -5,6 +5,9 @@ Usage:
     Linux:   python3 start_dev.py
 
     python start_dev.py --setup   Start with empty DB to test the setup wizard
+    python start_dev.py --lan     Expose backend, Vite and WebDAV to the network (phone, other devices)
+
+Without --lan every dev server listens on loopback only (#908).
 
 Press Ctrl+C to stop both processes. The script ensures that the backend virtual
 environment exists and uses it to run Uvicorn. Run it from the repository root.
@@ -53,7 +56,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
-from typing import Dict, List, MutableMapping, Optional, Tuple
+from typing import Dict, List, MutableMapping, NamedTuple, Optional, Tuple
 
 from dev_process_cleanup import terminate_owned_processes
 
@@ -286,8 +289,67 @@ def _prepare_setup_mode() -> None:
     print("[setup] SKIP_SETUP=false — setup wizard will appear")
 
 
+class DevHosts(NamedTuple):
+    """Bind addresses of the dev servers this launcher starts."""
+
+    backend: str
+    vite: str
+    webdav: str
+
+
+def resolve_dev_hosts(lan: bool) -> DevHosts:
+    """Loopback unless --lan (#908); --lan opens all three at once.
+
+    Vite gets ``localhost`` rather than an address: it is Vite's own default and
+    the name Playwright, Tauri's devUrl and the browser use.
+    """
+    if lan:
+        return DevHosts(backend="0.0.0.0", vite="0.0.0.0", webdav="0.0.0.0")
+    return DevHosts(backend="127.0.0.1", vite="localhost", webdav="127.0.0.1")
+
+
+def _configure_network_env(
+    hosts: DevHosts,
+    environ: Optional[MutableMapping[str, str]] = None,
+) -> None:
+    """Hand the bind addresses to the child processes.
+
+    Overwrites on purpose (unlike SKIP_SETUP's setdefault): the switch is the
+    only source, a forgotten ``export VITE_DEV_HOST=0.0.0.0`` must not expose
+    a dev server without --lan.
+    """
+    env = os.environ if environ is None else environ
+    env["VITE_DEV_HOST"] = hosts.vite
+    env["WEBDAV_HOST"] = hosts.webdav
+
+
+def _backend_command(backend_python: str, host: str, fast_mode: bool) -> List[str]:
+    """Uvicorn command line; DEV_FAST trades --reload for two workers."""
+    if fast_mode:
+        return [
+            backend_python, "-m", "uvicorn", "app.main:app",
+            "--workers", "2",
+            "--host", host, "--port", "8000",
+        ]
+    return [
+        backend_python, "-m", "uvicorn", "app.main:app",
+        "--reload",
+        "--host", host, "--port", "8000",
+    ]
+
+
+def _backend_url_lines(scheme: str, local_ip: str, lan: bool) -> List[str]:
+    """Where the backend can be reached; the network URL only with --lan."""
+    lines = [f"[info] - Local: {scheme}://localhost:8000"]
+    if lan:
+        lines.append(f"[info] - Network: {scheme}://{local_ip}:8000")
+    return lines
+
+
 def main() -> int:
     setup_mode = "--setup" in sys.argv
+    lan = "--lan" in sys.argv
+    hosts = resolve_dev_hosts(lan)
 
     processes: List[ProcessInfo] = []
     backend_python = resolve_backend_python()
@@ -317,6 +379,7 @@ def main() -> int:
         # Bind SKIP_SETUP correctly (the settings model has no BALUHOST_ prefix):
         # default ON in normal dev mode (auto-seed admin, skip wizard), OFF for --setup.
         _configure_setup_env(setup_mode)
+        _configure_network_env(hosts)
 
         if setup_mode:
             _prepare_setup_mode()
@@ -336,45 +399,39 @@ def main() -> int:
         else:
             cert_file, key_file = None, None
         
-        # Get local IP for network access
-        import socket
-        try:
-            s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-            s.connect(("8.8.8.8", 80))
-            local_ip = s.getsockname()[0]
-            s.close()
-        except Exception:
-            local_ip = "localhost"
-        
+        # The LAN IP is only shown (and only looked up) when --lan exposes us.
+        local_ip = "localhost"
+        if lan:
+            import socket
+            try:
+                s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+                s.connect(("8.8.8.8", 80))
+                local_ip = s.getsockname()[0]
+                s.close()
+            except Exception:
+                local_ip = "localhost"
+
         # DEV_FAST=1 disables --reload and uses multiple workers for performance
         fast_mode = os.environ.get("DEV_FAST", "").lower() in ("1", "true")
+        backend_cmd = _backend_command(backend_python, hosts.backend, fast_mode)
         if fast_mode:
-            backend_cmd = [
-                backend_python, "-m", "uvicorn", "app.main:app",
-                "--workers", "2",
-                "--host", "0.0.0.0", "--port", "8000",
-            ]
             print("[info] DEV_FAST mode: 2 workers, no hot-reload")
-        else:
-            backend_cmd = [
-                backend_python, "-m", "uvicorn", "app.main:app",
-                "--reload",
-                "--host", "0.0.0.0", "--port", "8000",
-            ]
-        
+
         if use_https:
             backend_cmd.extend([
                 "--ssl-keyfile", str(key_file),
                 "--ssl-certfile", str(cert_file),
             ])
             print("[info] Backend running with HTTPS")
-            print(f"[info] - Local: https://localhost:8000")
-            print(f"[info] - Network: https://{local_ip}:8000")
-            print("[info] You may need to accept the self-signed certificate")
         else:
             print("[info] Backend running with HTTP")
-            print(f"[info] - Local: http://localhost:8000")
-            print(f"[info] - Network: http://{local_ip}:8000")
+        for line in _backend_url_lines("https" if use_https else "http", local_ip, lan):
+            print(line)
+        if use_https:
+            print("[info] You may need to accept the self-signed certificate")
+        if lan:
+            print("[warning] --lan: backend, Vite and WebDAV are reachable from the whole network (dev seed accounts!)")
+            print("[warning] Requests through the Vite proxy arrive from 127.0.0.1 and count as the local channel.")
 
         # Start backend + frontend first, then workers after a delay.
         # Workers call init_db() which races with the backend's init_db() on a

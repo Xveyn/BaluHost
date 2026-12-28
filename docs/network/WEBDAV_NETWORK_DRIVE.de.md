@@ -30,6 +30,7 @@ Umgebungsvariablen (oder `Settings` in `backend/app/core/config.py`):
 | Variable | Standard | Beschreibung |
 |---|---|---|
 | `WEBDAV_ENABLED` | `true` | WebDAV-Server aktivieren/deaktivieren |
+| `WEBDAV_HOST` | `0.0.0.0` | Bind-Adresse; `start_dev.py` setzt `127.0.0.1`, außer mit `--lan` |
 | `WEBDAV_PORT` | `8080` | Listening-Port |
 | `WEBDAV_SSL_ENABLED` | `true` | HTTPS mit selbstsigniertem Zertifikat |
 | `WEBDAV_VERBOSE_LOGGING` | `false` | Jeden Request protokollieren (Methode, Pfad, Auth) |
@@ -43,7 +44,7 @@ python start_dev.py
 # Startet Backend, Scheduler, WebDAV-Worker und Frontend
 ```
 
-Der WebDAV-Worker wird automatisch als Unterprozess gestartet.
+Der WebDAV-Worker wird automatisch als Unterprozess gestartet. Er lauscht nur auf `127.0.0.1`; um das Dev-Laufwerk von einem anderen Gerät einzubinden, mit `python start_dev.py --lan` starten (#908).
 
 ### Produktion
 

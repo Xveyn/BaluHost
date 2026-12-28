@@ -292,7 +292,11 @@ VITE_API_BASE_URL=http://localhost:8000
 npm run dev
 ```
 
-App runs at `http://localhost:5173`
+App runs at `http://localhost:5173` — on this machine only (#908). To reach it from
+another device (e.g. a phone), start it with `VITE_DEV_HOST=0.0.0.0 npm run dev`,
+or the whole dev stack with `python start_dev.py --lan` from the repository root.
+`VITE_DEV_HOST` works as a real environment variable only, not from `client/.env*`
+(the config reads `process.env`). The dev server is not hardened for the network.
 
 ### Build for Production
 ```bash

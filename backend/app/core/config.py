@@ -200,6 +200,9 @@ class Settings(BaseSettings):
 
     # WebDAV configuration
     webdav_enabled: bool = True
+    # Bind address. Production serves the LAN; start_dev.py sets
+    # WEBDAV_HOST=127.0.0.1 unless started with --lan (#908).
+    webdav_host: str = "0.0.0.0"
     webdav_port: int = 8080
     webdav_ssl_enabled: bool = True
     webdav_verbose_logging: bool = False

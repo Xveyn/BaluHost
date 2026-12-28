@@ -95,7 +95,11 @@ export default defineConfig(({ mode }) => {
     },
   },
   server: {
-    host: '0.0.0.0',  // Expose to network
+    // Loopback only (#908): a dev server is not hardened for the network.
+    // VITE_DEV_HOST=0.0.0.0 (or `python start_dev.py --lan`) opens it, e.g. for
+    // a phone. 'localhost' is Vite's own default and the name Playwright,
+    // Tauri's devUrl and the browser use.
+    host: process.env.VITE_DEV_HOST || 'localhost',
     allowedHosts: [
       'baluhost.local',
       'baluhost',
