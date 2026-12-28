@@ -623,7 +623,8 @@ async def test_baluhost_initiated_suspend_sets_flag_around_backend_call():
 # Suspend on core-uptime exit (2026-06-18)
 # --------------------------------------------------------------------------
 
-def _patch_loop_env(svc, cfg, *, in_core, idle, present=False, always_awake=False):
+def _patch_loop_env(svc, cfg, *, in_core, idle, present=False, always_awake=False,
+                    job_running=False):
     """Common patch set for driving _schedule_check_loop one or more ticks.
 
     `in_core` may be a tuple (active, window) or a side_effect callable.
@@ -637,6 +638,11 @@ def _patch_loop_env(svc, cfg, *, in_core, idle, present=False, always_awake=Fals
         patch.object(svc, "_is_user_present", return_value=present),
         patch.object(svc, "_is_always_awake", return_value=always_awake),
         patch.object(svc, "_reconcile_sleep_inhibitor"),
+        patch.object(
+            svc, "_scheduler_job_running",
+            **({"side_effect": job_running} if callable(job_running)
+               else {"return_value": job_running}),
+        ),
     ]
 
 
@@ -708,6 +714,94 @@ async def test_suspend_on_exit_waits_while_busy():
 
 
 @pytest.mark.asyncio
+async def test_suspend_on_exit_waits_for_a_running_scheduler_job(caplog):
+    """Erst wenn der Job fertig ist, wird suspendiert (#878)."""
+    svc = _build_service()
+    cfg = _config(core_enabled=True, suspend_on_exit=True)
+    job_states = iter([True, True, False])
+    job_checks = []
+    suspends_after_check = []
+
+    def job_running():
+        job_checks.append(next(job_states))
+        return job_checks[-1]
+
+    async def fake_suspend(*a, **k):
+        suspends_after_check.append(len(job_checks))
+        return True
+
+    ticks = [0]
+
+    async def stop_after_three(*_a, **_k):
+        ticks[0] += 1
+        if ticks[0] >= 4:
+            svc._is_running = False
+
+    with contextlib.ExitStack() as stack, caplog.at_level("INFO"):
+        for p in _patch_loop_env(
+            svc, cfg, in_core=(False, None), idle=True, job_running=job_running
+        ):
+            stack.enter_context(p)
+        svc.enter_true_suspend = fake_suspend
+        svc._is_running = True
+        svc._current_state = SleepState.AWAKE
+        svc._was_in_core_uptime = True
+        stack.enter_context(
+            patch("app.services.power.sleep.asyncio.sleep", side_effect=stop_after_three)
+        )
+        await svc._schedule_check_loop()
+
+    assert suspends_after_check == [3]
+    assert svc._core_uptime_exit_pending is False
+    # Einmal melden, nicht jede Minute eines langen Backups.
+    waiting = [r for r in caplog.records if "waiting for a running scheduler job" in r.message]
+    assert len(waiting) == 1
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("job_was_running, suspends", [(True, 1), (False, 0)])
+async def test_suspend_on_exit_survives_soft_sleep_while_waiting(job_was_running, suspends):
+    """Während des Wartens auf den Job schickt der Idle-Loop die Box in den
+    Soft-Sleep; der versprochene Suspend darf dadurch nicht verloren gehen.
+    Ohne Warten bleibt es dabei: aus dem Soft-Sleep suspendiert der Pfad nicht.
+    """
+    svc = _build_service()
+    cfg = _config(core_enabled=True, suspend_on_exit=True)
+    job_states = iter([job_was_running, False, False])
+    suspend_calls = []
+
+    async def fake_suspend(*a, **k):
+        suspend_calls.append(a)
+        return True
+
+    ticks = [0]
+
+    async def three_ticks(*_a, **_k):
+        ticks[0] += 1
+        if ticks[0] == 2:
+            svc._current_state = SleepState.SOFT_SLEEP
+        if ticks[0] >= 4:
+            svc._is_running = False
+
+    with contextlib.ExitStack() as stack:
+        for p in _patch_loop_env(
+            svc, cfg, in_core=(False, None), idle=True,
+            job_running=lambda: next(job_states),
+        ):
+            stack.enter_context(p)
+        svc.enter_true_suspend = fake_suspend
+        svc._is_running = True
+        svc._current_state = SleepState.AWAKE if job_was_running else SleepState.SOFT_SLEEP
+        svc._was_in_core_uptime = True
+        stack.enter_context(
+            patch("app.services.power.sleep.asyncio.sleep", side_effect=three_ticks)
+        )
+        await svc._schedule_check_loop()
+
+    assert len(suspend_calls) == suspends
+
+
+@pytest.mark.asyncio
 async def test_suspend_on_exit_fires_on_next_idle_tick():
     svc = _build_service()
     cfg = _config(core_enabled=True, suspend_on_exit=True)
@@ -727,6 +821,7 @@ async def test_suspend_on_exit_fires_on_next_idle_tick():
         stack.enter_context(patch.object(svc, "_is_system_idle", side_effect=lambda *a, **k: next(idle_seq)))
         stack.enter_context(patch.object(svc, "_is_user_present", return_value=False))
         stack.enter_context(patch.object(svc, "_is_always_awake", return_value=False))
+        stack.enter_context(patch.object(svc, "_scheduler_job_running", return_value=False))
         svc.enter_true_suspend = fake_suspend
         svc._is_running = True
         svc._current_state = SleepState.AWAKE

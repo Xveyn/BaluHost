@@ -29,7 +29,12 @@ from app.models.scheduler_state import SchedulerState
 from app.schemas.scheduler import SCHEDULER_REGISTRY
 
 from .execution import log_scheduler_execution, complete_scheduler_execution
-from .power_demand import register_scheduler_demand, unregister_scheduler_demand
+from .power_demand import (
+    clear_orphaned_scheduler_demands,
+    keep_demand_alive,
+    register_scheduler_demand,
+    unregister_scheduler_demand,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -189,7 +194,8 @@ class SchedulerWorker:
         self._register_power_demand(name)
 
         try:
-            result = self._dispatch_job(name)
+            with keep_demand_alive(name):
+                result = self._dispatch_job(name)
 
             # Mark completed
             db = SessionLocal()
@@ -355,7 +361,8 @@ class SchedulerWorker:
             self._register_power_demand(scheduler_name)
 
             try:
-                result = self._dispatch_job(scheduler_name)
+                with keep_demand_alive(scheduler_name):
+                    result = self._dispatch_job(scheduler_name)
                 complete_scheduler_execution(
                     execution_id, success=True, result=result
                 )
@@ -631,7 +638,15 @@ class SchedulerWorker:
     # --- Recovery ----------------------------------------------------------
 
     def _recover_stale_executions(self) -> None:
-        """Mark stale RUNNING and REQUESTED executions as CANCELLED after restart."""
+        """Clean up after a previous worker that was killed mid-job.
+
+        Marks stale RUNNING and REQUESTED executions as CANCELLED and removes
+        the power demands their jobs left behind.
+        """
+        orphaned = clear_orphaned_scheduler_demands()
+        if orphaned:
+            logger.info("Removed %d orphaned scheduler power demand(s)", orphaned)
+
         db = SessionLocal()
         try:
             now = datetime.now(timezone.utc)

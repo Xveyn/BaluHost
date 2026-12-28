@@ -146,6 +146,7 @@ async def test_suspend_on_exit_still_fires_when_no_game_runs():
     with contextlib.ExitStack() as stack:
         for p in _drive_schedule_loop(svc, cfg, gaming=False):
             stack.enter_context(p)
+        stack.enter_context(patch.object(svc, "_scheduler_job_running", return_value=False))
         svc.enter_true_suspend = fake_suspend
         svc._is_running = True
         svc._current_state = SleepState.AWAKE
