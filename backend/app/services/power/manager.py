@@ -117,6 +117,7 @@ class PowerManagerService:
         self._dynamic_mode_enabled: bool = False
         self._dynamic_mode_config: Optional[DynamicModeConfig] = None
         self._boost_max_override: Optional[int] = None  # per-rule SURGE cap (MHz); None = full boost
+        self._boost_override_source: Optional[str] = None  # demand that set the cap
         self._last_drift: Optional[dict] = None          # {"at", "field", "expected", "found"}
         self._cap_unenforceable: bool = False
         self._in_drift: bool = False                      # within a drift episode (log-once guard)
@@ -557,6 +558,8 @@ class PowerManagerService:
         old_levels = {s: d.level for s, d in self._demands.items()}
         new_levels = {s: d.level for s, d in fresh.items()}
         self._demands = fresh
+        if self._boost_override_source is not None and self._boost_override_source not in fresh:
+            self._clear_boost_override_for(self._boost_override_source)
         return old_levels != new_levels
 
     async def _sync_demands_from_db(self) -> None:
@@ -621,6 +624,7 @@ class PowerManagerService:
                 for demand in expired:
                     logger.info(f"Power demand '{demand.source}' expired")
                     self._demands.pop(demand.source, None)
+                    self._clear_boost_override_for(demand.source)
 
                 await self._recalculate_profile("demand_expired")
 
@@ -1041,6 +1045,12 @@ class PowerManagerService:
 
             return await self._apply_profile_internal(profile, reason, "manual")
 
+    def _clear_boost_override_for(self, source: str) -> None:
+        """Drop the per-rule SURGE cap once the demand that set it is gone (#879)."""
+        if self._boost_override_source == source:
+            self._boost_max_override = None
+            self._boost_override_source = None
+
     async def register_demand(
         self,
         source: str,
@@ -1080,6 +1090,7 @@ class PowerManagerService:
         # stale in-memory state on a singleton that never enforces.
         if self._primary and (max_freq_override is not None or level == PowerProfile.SURGE):
             self._boost_max_override = max_freq_override
+            self._boost_override_source = source
 
         upsert_demand(
             source=source,
@@ -1125,6 +1136,7 @@ class PowerManagerService:
                 return False
 
             logger.info(f"Unregistered power demand: {source}")
+            self._clear_boost_override_for(source)
 
             if self._primary:
                 await self._recalculate_profile(f"demand_unregistered:{source}")
