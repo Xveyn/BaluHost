@@ -145,6 +145,10 @@ def get_http_requests_per_minute() -> float:
     return http_activity.requests_per_minute()
 
 
+# A RUNNING scheduler row older than this no longer holds back a suspend.
+SCHEDULER_JOB_MAX_AGE = timedelta(hours=24)
+
+
 class SleepManagerService:
     """
     Manages the server sleep state machine.
@@ -190,6 +194,10 @@ class SleepManagerService:
         # Armed when a core-uptime window ends and core_uptime_suspend_on_exit is on;
         # fires a true suspend on the next idle/unattended tick. In-memory only.
         self._core_uptime_exit_pending: bool = False
+        # Set once the armed suspend had to wait for a running scheduler job:
+        # logs the wait only once and lets the suspend fire from soft sleep,
+        # which idle detection may enter in the meantime.
+        self._exit_waited_for_job: bool = False
         self._idle_task: Optional[asyncio.Task] = None
         self._schedule_task: Optional[asyncio.Task] = None
         self._escalation_task: Optional[asyncio.Task] = None
@@ -954,6 +962,7 @@ class SleepManagerService:
                     if falling_edge:
                         logger.info("Core uptime window ended — arming suspend-on-exit")
                         self._core_uptime_exit_pending = True
+                        self._exit_waited_for_job = False
                     if in_core:
                         # A window is active again — disarm.
                         self._core_uptime_exit_pending = False
@@ -962,7 +971,13 @@ class SleepManagerService:
 
                 if (
                     self._core_uptime_exit_pending
-                    and self._current_state == SleepState.AWAKE
+                    and (
+                        self._current_state == SleepState.AWAKE
+                        or (
+                            self._exit_waited_for_job
+                            and self._current_state == SleepState.SOFT_SLEEP
+                        )
+                    )
                     and not in_core
                     and config is not None
                     and not self._is_always_awake(config)
@@ -971,13 +986,23 @@ class SleepManagerService:
                     and self._foreign_inhibitor("sleep") is None
                     and self._is_system_idle(config, self._get_activity_metrics())
                 ):
-                    logger.info(
-                        "Suspend-on-exit: system idle after core uptime — entering true suspend"
-                    )
-                    self._core_uptime_exit_pending = False
-                    await self.enter_true_suspend(
-                        "core_uptime_exit", SleepTrigger.CORE_UPTIME_EXIT, wake_at=None,
-                    )
+                    # A low-load job (cloud_sync waiting for the network) looks
+                    # idle. Stay armed and retry next tick (#878). Sync DB query
+                    # -> off the event loop.
+                    if await asyncio.to_thread(self._scheduler_job_running):
+                        if not self._exit_waited_for_job:
+                            logger.info(
+                                "Suspend-on-exit: waiting for a running scheduler job"
+                            )
+                            self._exit_waited_for_job = True
+                    else:
+                        logger.info(
+                            "Suspend-on-exit: system idle after core uptime — entering true suspend"
+                        )
+                        self._core_uptime_exit_pending = False
+                        await self.enter_true_suspend(
+                            "core_uptime_exit", SleepTrigger.CORE_UPTIME_EXIT, wake_at=None,
+                        )
 
                 # Track edge state regardless. When master is off we force False so
                 # that re-enabling the toggle while inside an active window registers
@@ -1066,11 +1091,19 @@ class SleepManagerService:
                 logger.warning("Error in schedule check loop: %s", e)
 
     def _scheduler_job_running(self) -> bool:
-        """Whether a scheduler job is running; fail-closed (True) on any error."""
+        """Whether a scheduler job is running; fail-closed (True) on any error.
+
+        The scheduled reboot does not count (#892): while armed it only waits,
+        and its row stays RUNNING for hours. Neither does a row older than
+        ``SCHEDULER_JOB_MAX_AGE``: one that was never closed would keep the box
+        awake for good.
+        """
         try:
             db = SessionLocal()
             try:
-                return scheduled_reboot.another_scheduler_job_running(db)
+                return scheduled_reboot.another_scheduler_job_running(
+                    db, ignore_reboot=True, max_age=SCHEDULER_JOB_MAX_AGE
+                )
             finally:
                 db.close()
         except Exception as exc:
@@ -1124,8 +1157,8 @@ class SleepManagerService:
                 )
                 return
 
-            # Skip escalation while a scheduler job runs (same gate as the
-            # scheduled reboot). Sync DB query -> off the event loop.
+            # Skip escalation while a scheduler job runs (same gate as
+            # suspend-on-exit). Sync DB query -> off the event loop.
             if await asyncio.to_thread(self._scheduler_job_running):
                 logger.info("Auto-escalation skipped: scheduler job running")
                 return

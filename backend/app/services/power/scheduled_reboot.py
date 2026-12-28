@@ -28,6 +28,7 @@ from app.services.power.reboot_schedule import due_occurrence, next_weekday_occu
 from app.services.power.reboot_state import (
     PHASE_ARMED,
     PHASE_EXECUTING,
+    SCHEDULER_NAME,
     PHASE_IDLE,
     PHASE_RESUSPEND_PENDING,
     close_execution,
@@ -90,14 +91,40 @@ def displays_block() -> bool:
         return True
 
 
-def another_scheduler_job_running(db: Session, own_execution_id: Optional[int] = None) -> bool:
-    """True, wenn ein Scheduler-Job läuft (außer `own_execution_id`)."""
+def another_scheduler_job_running(
+    db: Session,
+    own_execution_id: Optional[int] = None,
+    *,
+    ignore_reboot: bool = False,
+    max_age: Optional[timedelta] = None,
+) -> bool:
+    """True, wenn ein Scheduler-Job läuft (außer `own_execution_id`).
+
+    `ignore_reboot` übergeht die Zeile des geplanten Neustarts: sie steht für
+    das ganze Wiederholungsfenster auf RUNNING, ohne dass etwas arbeitet.
+    `max_age` übergeht ältere Zeilen (mit WARNING): sie wurden vermutlich nie
+    abgeschlossen.
+    """
     query = db.query(SchedulerExecution).filter(
         SchedulerExecution.status == SchedulerStatus.RUNNING.value
     )
     if own_execution_id is not None:
         query = query.filter(SchedulerExecution.id != own_execution_id)
-    return query.first() is not None
+    if ignore_reboot:
+        query = query.filter(SchedulerExecution.scheduler_name != SCHEDULER_NAME)
+    if max_age is None:
+        return query.first() is not None
+
+    cutoff = datetime.now(timezone.utc) - max_age
+    if query.filter(SchedulerExecution.started_at >= cutoff).first() is not None:
+        return True
+    stale = query.first()
+    if stale is not None:
+        logger.warning(
+            "Scheduler-Job %s steht seit %s auf RUNNING und wird übergangen",
+            stale.scheduler_name, stale.started_at,
+        )
+    return False
 
 
 def gates_blocking(
